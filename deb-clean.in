@@ -1,0 +1,51 @@
+#!/bin/bash
+    : ${RCSID:=$Id: - @VERSION@ @DATE@ @TIME@ - $}
+    : ${PROGRAM_TITLE:="Clean unnecessary debian/ files"}
+    : ${PROGRAM_SYNTAX:="[OPTIONS] [--] PACKAGE-DIR"}
+
+    . shlib-import cliboot
+    option -q --quiet       "Repeat to get less info"
+    option -v --verbose     "Repeat to get more info"
+    option -h --help        "Show this help page"
+    option    --version     "Print the version info"
+
+function setopt() {
+    case "$1" in
+        -h|--help)
+            help; exit;;
+        -q|--quiet)
+            LOGLEVEL=$((LOGLEVEL - 1));;
+        -v|--verbose)
+            LOGLEVEL=$((LOGLEVEL + 1));;
+        --version)
+            version; exit;;
+        *)
+            quit "invalid option: $1";;
+    esac
+}
+
+function main() {
+
+    for f in debian/tmp debian/*.log debian/*.substvars; do
+        if [ -e "$f" ]; then
+            echo "Remove debuild generated: $f"
+            rm -fR "$f"
+        fi
+    done
+
+    # xjl-cooldeb_0.1.5-1_all.deb
+    dh_debname | while read debname; do
+        stem_ver="${debname%_*}"
+        stem="${stem_ver%_*}"
+        if [ -z "$stem" ]; then
+            continue # unexpected.
+        fi
+        if [ -d "debian/$stem" ]; then
+            echo "Remove debuild tmp dir: debian/$stem"
+            rm -f -R "debian/$stem"
+        fi
+    done
+
+}
+
+boot "$@"

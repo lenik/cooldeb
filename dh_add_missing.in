@@ -1,0 +1,112 @@
+#!/bin/bash
+    : ${RCSID:=$Id: - @VERSION@ @DATE@ @TIME@ - $}
+    : ${PROGRAM_TITLE:="Add missing debian files"}
+    : ${PROGRAM_SYNTAX:="[OPTIONS] [--] ..."}
+
+    . shlib-import cliboot
+    option -s --symlink     "Add symlinks instead of copy"
+    option -q --quiet       "Repeat to get less info"
+    option -v --verbose     "Repeat to get more info"
+    option -h --help        "Show this help page"
+    option    --version     "Print the version info"
+
+    symlink=0
+
+function setopt() {
+    case "$1" in
+        -s|--symlink)
+            symlink=1;;
+        -h|--help)
+            help; exit;;
+        -q|--quiet)
+            LOGLEVEL=$((LOGLEVEL - 1));;
+        -v|--verbose)
+            LOGLEVEL=$((LOGLEVEL + 1));;
+        --version)
+            version; exit;;
+        *)
+            quit "invalid option: $1";;
+    esac
+}
+
+function main() {
+    if [ -z "$1" ]; then
+        debiandir=debian
+    else
+        debiandir="$1"
+    fi
+    debiandir="${debiandir%/}"
+    if ! cd "$debiandir"; then
+        echo "Failed to enter $debiandir"
+        exit 1
+    fi
+
+    if [ ! -f control ]; then
+        echo "No control found. "
+        exit 1
+    fi
+
+    SOURCE_NAME=
+    while read s_p name; do
+        if [ "$s_p" = 'Source:' ]; then
+            SOURCE_NAME=$name
+            continue
+        else
+            PACKAGE_NAME=$name
+            if [ "$PACKAGE_NAME" = "$SOURCE_NAME" ]; then
+                dprefix=
+                csuffix=
+            else
+                dprefix=$PACKAGE_NAME.
+                csuffix=-$PACKAGE_NAME
+            fi
+
+            for st in postinst prerm; do
+                tmplfile=@DESTDIR@@pkgdatadir@/$st.def
+                dfile=$dprefix$st
+                cfile=../$st$csuffix
+                outfile=
+
+                # Ignore if pre/post script exists
+                if [ -f $dfile ]; then continue; fi
+
+                # Ignore if pre/post isn't implemented.
+                if [ ! -f $cfile ] && [ ! -f $cfile.in ]; then
+                    continue
+                fi
+
+                _log1 "Generate pre/post script debian/$dfile"
+                sed \
+                    -e "s,[@]PACKAGE_NAME[@],$PACKAGE_NAME,g" \
+                    <$tmplfile >$dfile
+                chmod --reference=$tmplfile $dfile
+            done
+        fi
+    done < <(grep -E '^Source:|Package:' control)
+
+    for defl in @DESTDIR@@debdefldir@/*; do
+
+        basename=${defl##*/}
+
+        if [ ! -f "$basename" ]; then
+            _log1 "Generate $basename"
+
+            if [ $symlink = 1 ]; then
+                if ! ln -snf $defl $basename; then
+                    echo "  failed to create symlink $basename -> $defl"
+                    exit 1
+                fi
+            else
+                if ! cp $defl $basename; then
+                    echo "  failed to copy $defl"
+                    exit 1
+                fi
+            fi
+        fi
+
+    done
+
+    return 0
+}
+
+boot "$@"

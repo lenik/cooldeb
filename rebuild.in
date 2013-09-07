@@ -1,0 +1,92 @@
+#!/bin/bash
+    : ${RCSID:=$Id: - @VERSION@ @DATE@ @TIME@ - $}
+    : ${PROGRAM_TITLE:="Rebuild the .deb archive and dput if succeed"}
+    : ${PROGRAM_SYNTAX:="[OPTIONS] [--] PACKAGE-DIR"}
+
+    . shlib-import cliboot
+    option -i --incr        "Increase debian/changelog version"
+    option -q --quiet       "Repeat to get less info"
+    option -v --verbose     "Repeat to get more info"
+    option -h --help        "Show this help page"
+    option    --version     "Print the version info"
+
+    import overrides
+
+    shopt -s nullglob
+
+    incr=0; [ -f debian/changelog ] || incr=1
+
+function setopt() {
+    case "$1" in
+        -i|--incr)
+            incr=1;;
+        -h|--help)
+            help; exit;;
+        -q|--quiet)
+            LOGLEVEL=$((LOGLEVEL - 1));;
+        -v|--verbose)
+            LOGLEVEL=$((LOGLEVEL + 1));;
+        --version)
+            version; exit;;
+        *)
+            quit "invalid option: $1";;
+    esac
+}
+
+function main() {
+
+    if [ ! -f configure ]; then
+        reconf=1
+        if ! autoreconf2 -is; then
+            exit 1
+        fi
+    fi
+
+    if [ ! -f Makefile ]; then
+        makelook=1
+        if ! makelook -p /usr -i DEBIAN; then
+            exit 2
+        fi
+    fi
+
+    # edit the changelog
+    # if ! ver=`maketestvar PACKAGE_VERSION`; then
+    #     echo "Don't know the version, no Makefile variable. " >&2
+    #     exit 4
+    # fi
+
+    dh_add_missing debian/
+
+    # increase debian version by debian/changelog
+    if [ "$incr" = 1 ]; then
+        dh_incr
+    fi
+
+    if ! debuild --no-tgz-check; then
+        exit 3
+    fi
+
+    # xjl-cooldeb_0.1.5-1_all.deb
+    dh_debname | while read debname; do
+        echo "Dput $debname..."
+
+        chprefix="../${debname%_*}"
+        for ch in "$chprefix"_*.changes; do
+            echo "Commit $ch"
+
+            # swapox: remove "override entry" in stderr.
+            swapox dput -f dlocal "$ch" |
+                swapox grep -v "override entry"
+        done
+
+        echo
+    done
+
+    if [ "$reconf" = 1 ]; then
+        autounconf
+    fi
+
+    echo Done.
+}
+
+boot "$@"

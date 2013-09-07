@@ -1,0 +1,10 @@
+# shell source
+
+# ver-on
+_base=${PWD##*/}; cd ..; cd `dir-ver "$_base"`
+
+    dh_make $*
+
+# ver-off
+_base=${PWD##*/}; cd ..; cd `dir-nover "$_base"`
+
