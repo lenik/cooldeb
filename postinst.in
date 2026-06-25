@@ -1,9 +1,23 @@
 #!/bin/sh
 # master-file
 
-host=deb.bodz.net:8100
+host=deb.bodz.net
+port=8100
 wwwpath=/
 uploaddir=/upload
+http_host=$host:$port
+
+dput_share=/usr/share/dput
+patch_file=/usr/share/cooldeb/patch/dput_port.patch
+if [ -d "$dput_share/dput" ] && [ -f "$patch_file" ]; then
+    cd "$dput_share"
+    if [ ! -d dput.orig ]; then
+        cp -a dput dput.orig
+    fi
+    if ! patch -p0 -R --dry-run -s < "$patch_file" 2>/dev/null; then
+        patch -p0 -N < "$patch_file"
+    fi
+fi
 
 if ! grep -q '\[bodz\]' /etc/dput.cf; then
     echo "Create new [bodz] section"
@@ -12,6 +26,8 @@ if ! grep -q '\[bodz\]' /etc/dput.cf; then
 [bodz]
 # @bodz::fqdn
 fqdn            = $host
+# @bodz::port
+port            = $port
 # @bodz::method
 method          = http
 # @bodz::incoming
@@ -22,6 +38,10 @@ fi
 lineconf -tm "Config dput [bodz] fqdn" \
     /etc/dput.cf @bodz::fqdn \
     "fqdn            = $host"
+
+lineconf -tm "Config dput [bodz] port" \
+    /etc/dput.cf @bodz::port \
+    "port            = $port"
 
 lineconf -tm "Config dput [bodz] method" \
     /etc/dput.cf @bodz::method \
@@ -36,10 +56,10 @@ list=/etc/apt/sources.list.d/bodz.list
 for section in stable testing unstable; do
     lineconf -tm "Configure apt bodz.list ($section)" \
         $list @bodz::$section \
-        "deb     [trusted=yes] http://$host$wwwpath $section/"
+        "deb     [trusted=yes] http://$http_host$wwwpath $section/"
     lineconf -tm "Configure apt bodz.list ($section) src" \
         $list @bodz::$section-src \
-        "deb-src [trusted=yes] http://$host$wwwpath $section/"
+        "deb-src [trusted=yes] http://$http_host$wwwpath $section/"
 done
 
 exit 0

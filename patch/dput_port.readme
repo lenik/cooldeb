@@ -1,0 +1,63 @@
+dput 独立 port 配置补丁
+======================
+
+包:     dput 1.2.4
+问题:   method = http/https 时忽略 dput.cf 中的端口，始终连接 80/443。
+        原 upstream 仅支持 fqdn = host:port 写法，且 HTTP 上传未使用该端口。
+方案:   新增 port 配置项；fqdn 只写主机名/IP；HTTP/HTTPS 上传时使用 port。
+作者:   Lenik
+日期:   2026-06-25
+
+修改文件
+--------
+  dput/dput.py
+  dput/methods/http.py
+  dput/methods/https.py
+
+变更摘要
+--------
+  1. DEFAULT 增加 port 选项（默认空，使用协议默认端口）。
+  2. get_port_for_host() 优先读 [host] 段的 port；若无则兼容 fqdn 中的 :port。
+  3. upload_files_via_method() 对 http/https 传递 port 给上传模块。
+  4. http.upload() 使用 HTTPConnection(host, port) 并在 URL netloc 中包含端口。
+
+dput.cf 示例
+------------
+  [bodz]
+  fqdn     = 47.92.89.119
+  port     = 8100
+  method   = http
+  incoming = /upload
+
+  未设置 port 时，http 用 80，https 用 443（与原版相同）。
+
+  仍兼容旧写法（port 优先于 fqdn 中的端口）:
+
+    fqdn = 47.92.89.119:8100
+
+  port 也作用于 method = ftp（原版已支持 fqdn:port，现可单独写 port）。
+
+安装
+----
+  cd /usr/share/dput
+  cp -a dput dput.orig          # 保留原始副本
+  patch -p0 < /path/to/dput_port.patch
+
+还原
+----
+  cd /usr/share/dput
+  rm -rf dput
+  cp -a dput.orig dput
+
+验证
+----
+  dput -D -f bodz foo_amd64.changes
+
+  调试输出应包含:
+
+    D: HTTP port: 8100
+    D: HTTP-PUT to URL: http://47.92.89.119:8100/upload/...
+
+对比
+----
+  diff -ruN --exclude='__pycache__' dput.orig dput

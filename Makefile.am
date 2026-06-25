@@ -3,6 +3,7 @@ include libauto/project.am
 do_subst += -e 's,[@]debdefldir[@],$(debdefldir),g'
 
 debdefldir = ${pkgdatadir}/debian-defaults
+patchdir = ${pkgdatadir}/patch
 
 dist_bin_SCRIPTS = \
     autofill-control \
@@ -36,6 +37,12 @@ dist_man_MANS = \
 dist_pkgdata_DATA = \
     postinst.def \
     prerm.def
+
+dist_patch_DATA = \
+    patch/dput_port.patch \
+    patch/dput_port.readme \
+    patch/dput_fqdn-port.patch \
+    patch/dput_fqdn-port.readme
 
 debdefl_DATA =
 

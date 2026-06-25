@@ -1,0 +1,108 @@
+--- dput.orig/dput.py
++++ dput/dput.py
+@@ -124,6 +124,7 @@
+     config.set('DEFAULT', 'passive_ftp', "1")
+     config.set('DEFAULT', 'progress_indicator', "0")
+     config.set('DEFAULT', 'delayed', "")
++    config.set('DEFAULT', 'port', "")
+ 
+     for config_file in config_files:
+         if debug:
+@@ -708,15 +709,18 @@
+         :param host: The remote host for which to get the configuration.
+         :return: The TCP port if specified, otherwise ``None``.
+ 
+-        If the host config specified a 'fqdn' value of the form
+-        `"example.com:port"`, the `port` value is returned. Otherwise,
+-        ``None``.
++        If the host section defines a ``port`` option, that value is used.
++        Otherwise, if ``fqdn`` is of the form ``"example.com:port"``, the
++        port from ``fqdn`` is returned. Otherwise, ``None``.
+         """
+     port_text = None
+     if config.get(host, 'method') != "local":
+-        config_fqdn = config.get(host, 'fqdn')
+-        if ":" in config_fqdn:
+-            (__, port_text) = config_fqdn.split(":", 1)
++        if config.has_option(host, 'port'):
++            port_text = config.get(host, 'port').strip()
++        if not port_text:
++            config_fqdn = config.get(host, 'fqdn')
++            if ":" in config_fqdn:
++                (__, port_text) = config_fqdn.split(":", 1)
+     port = int(port_text) if port_text else None
+ 
+     return port
+@@ -1215,10 +1219,20 @@
+         :param progress: Code specifying progress indicator to use.
+         :return: ``None``.
+         """
++    upload_kwargs = {
++            'dummy': dummy,
++            'progress': progress,
++            }
++    if method_name in ('http', 'https'):
++        port = get_port_for_host(config, host)
++        if port:
++            upload_kwargs['port'] = port
++            if debug:
++                sys.stdout.write("D: HTTP port: {port:d}\n".format(port=port))
+     method(
+             fqdn, login, incoming,
+             files_to_upload, debug,
+-            dummy=dummy, progress=progress)
++            **upload_kwargs)
+ 
+ 
+ def upload_files(
+--- dput.orig/methods/http.py
++++ dput/methods/http.py
+@@ -94,7 +94,8 @@
+ 
+ def upload(
+         fqdn, login, incoming, files_to_upload, debug, dummy,
+-        progress=0, protocol="http", connection_class=HTTPConnection):
++        progress=0, protocol="http", connection_class=HTTPConnection,
++        port=None):
+     """ Upload the files via WebDAV. """
+ 
+     if protocol not in ["http", "https"]:
+@@ -122,9 +123,10 @@
+                     progressf=sys.stderr,
+                     size=size)
+         url_path = "/".join([incoming, file_name])
++        netloc = fqdn if port is None else "{}:{}".format(fqdn, port)
+         url_fields = urllib.parse.ParseResult(
+                 scheme=protocol,
+-                netloc=fqdn,
++                netloc=netloc,
+                 path=url_path,
+                 params=None,
+                 query=None,
+@@ -132,7 +134,10 @@
+         url = urllib.parse.urlunparse(url_fields)
+         if debug:
+             sys.stdout.write("D: HTTP-PUT to URL: {}\n".format(url))
+-        conn = connection_class(fqdn)
++        if port is None:
++            conn = connection_class(fqdn)
++        else:
++            conn = connection_class(fqdn, port)
+         conn.putrequest("PUT", url_path, skip_accept_encoding=True)
+         # Host: should be automatic
+         conn.putheader("User-Agent", "dput")
+--- dput.orig/methods/https.py
++++ dput/methods/https.py
+@@ -14,10 +14,12 @@
+ 
+ def upload(
+         fqdn, login, incoming, files_to_upload, debug, dummy,
+-        progress=0, protocol="https", connection_class=HTTPSConnection):
++        progress=0, protocol="https", connection_class=HTTPSConnection,
++        port=None):
+     return http.upload(
+             fqdn, login, incoming, files_to_upload, debug, dummy,
+-            progress, protocol=protocol, connection_class=connection_class)
++            progress, protocol=protocol, connection_class=connection_class,
++            port=port)
+ 

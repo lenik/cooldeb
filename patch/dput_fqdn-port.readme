@@ -1,0 +1,63 @@
+dput HTTP/HTTPS 非标准端口补丁
+============================
+
+包:     dput 1.2.4
+问题:   dput.cf 中 fqdn = host:port 时，FTP/SCP 会使用指定端口，
+        但 method = http/https 会丢弃端口，始终连接 80/443。
+作者:   Lenik
+日期:   2026-06-25
+
+修改文件
+--------
+  dput/dput.py
+  dput/methods/http.py
+  dput/methods/https.py
+
+说明
+----
+  upload_files_via_method() 对 http/https 调用 get_port_for_host()，
+  将端口传给 http.upload()；HTTPConnection 使用 (host, port) 连接，
+  PUT URL 的 netloc 也包含端口号。
+
+  dput.cf 写法示例:
+
+    [bodz]
+    fqdn     = 47.92.89.119:8100
+    method   = http
+    incoming = /upload
+
+  注意: fqdn 不要写 http:// 前缀，格式为 host 或 host:port。
+
+安装
+----
+  在 /usr/share/dput 下操作:
+
+    cd /usr/share/dput
+    cp -a dput dput.orig          # 保留原始副本（若尚未备份）
+    patch -p0 < /path/to/dput_fqdn-port.patch
+
+  或从 dput.orig 整目录复制后打补丁:
+
+    rm -rf dput
+    cp -a dput.orig dput
+    cd /usr/share/dput
+    patch -p0 < /path/to/dput_fqdn-port.patch
+
+还原
+----
+    cd /usr/share/dput
+    rm -rf dput
+    cp -a dput.orig dput
+
+验证
+----
+    dput -D -f bodz foo_amd64.changes
+
+  调试输出应包含:
+
+    D: HTTP port: 8100
+    D: HTTP-PUT to URL: http://47.92.89.119:8100/upload/...
+
+对比原始版本
+------------
+    diff -ruN --exclude='__pycache__' dput.orig dput
