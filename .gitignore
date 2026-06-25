@@ -4,7 +4,6 @@
 **/debian/*.EX
 **/debian/*.ex
 **/debian/*/
-**/debian/changelog
 **/debian/compat
 **/debian/copyright
 **/debian/files

@@ -1,0 +1,35 @@
+cooldeb (1.16.0) testing; urgency=medium
+
+  * postinst: apply dput_port.patch on configure when dput is installed.
+    Back up /usr/share/dput/dput to dput.orig once, then patch in place so
+    HTTP/HTTPS uploads honour a separate port option in dput.cf.
+  * postinst: split bodz host and port in /etc/dput.cf (fqdn = deb.bodz.net,
+    port = 8100); apt sources still use http://deb.bodz.net:8100/.
+  * Ship dput_port and dput_fqdn-port patches under /usr/share/cooldeb/patch/.
+  * Bump upstream version to 1.15.0; replace README with README.md.
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Thu, 25 Jun 2026 12:30:00 +0800
+
+cooldeb (1.15.0) testing; urgency=medium
+
+  * Upstream updates, by xjl-cooldeb
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Thu, 25 Jun 2026 12:02:48 +0800
+
+cooldeb (1.14.0) testing; urgency=medium
+
+  * Upstream updates, by xjl-cooldeb
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Thu, 25 Jun 2026 12:00:20 +0800
+
+cooldeb (1.14.0) testing; urgency=medium
+
+  * Debian package initial, by xjl-cooldeb
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Thu, 25 Jun 2026 11:59:52 +0800
+
+cooldeb (0.0.1) testing; urgency=low
+
+  * Debian package initial, by xjl-cooldeb
+
+ -- Lenik (谢继雷) <lenik@bodz.net>  Thu, 25 Jun 2026 11:59:52 +0800
